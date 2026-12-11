@@ -49,11 +49,16 @@ Sie laufen neben der späteren Version aus Google Play oder F-Droid.
 
 ## Neue Version veröffentlichen
 
-Ein Tag der Form `vMAJOR.MINOR.PATCH` (z. B. `v0.2.0`) startet den Workflow
-`.github/workflows/release.yml`. Er übernimmt die Version aus dem Tag,
-baut das APK, signiert es mit dem Testschlüssel und hängt es an ein neues
-GitHub-Release. Tags mit Zusatz wie `v0.2.0-beta.1` werden als Vorabversion
-markiert. GitHub-Secrets sind dafür nicht nötig.
+Das passiert automatisch: Nach jedem Merge auf `main` baut der Workflow
+`.github/workflows/release.yml` das APK, signiert es mit dem Testschlüssel
+und veröffentlicht es als neues GitHub-Release. Obtainium bietet es dann als
+Update an. Reine Doku- oder Server-Änderungen (`*.md`, `server/`) lösen kein
+Release aus. Über "Run workflow" im Reiter Actions lässt sich ein Release auch
+von Hand starten.
+
+Die Versionsnummer lautet `MAJOR.MINOR.PATCH`. `MAJOR.MINOR` steht in
+`gradle.properties` (`teamathlon.versionBase`), `PATCH` ist die Anzahl der
+Commits auf `main` und steigt mit jedem Merge. GitHub-Secrets sind nicht nötig.
 
 Die Versionen für Google Play und F-Droid werden mit dem privaten
 Release-Schlüssel signiert, der nie ins Repository gehört. Er darf sich nie
