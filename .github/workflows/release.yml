@@ -70,6 +70,12 @@ jobs:
         run: |
           FLAGS=""
           if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then FLAGS="--prerelease"; fi
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "Teamathlon $GITHUB_REF_NAME (Testversion)" \
-            --generate-notes $FLAGS
+          # Wurde das Release schon auf github.com angelegt (Tag dabei erzeugt),
+          # werden die Dateien nur angehängt. Sonst entsteht es hier neu.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --title "Teamathlon $GITHUB_REF_NAME (Testversion)" \
+              --generate-notes $FLAGS
+          fi
