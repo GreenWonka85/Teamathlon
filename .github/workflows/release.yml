@@ -1,17 +1,31 @@
 name: Release
 
-# Ein Release entsteht, sobald ein Versions-Tag wie v0.1.0 gepusht wird.
+# Nach jedem Merge auf main entsteht automatisch eine neue Testversion:
+# Tag, GitHub-Release und signiertes APK. Obtainium erkennt sie als Update.
+# Version: MAJOR.MINOR aus gradle.properties (teamathlon.versionBase),
+# PATCH = Anzahl der Commits auf main. Das zählt bei jedem Merge hoch und
+# lässt sich aus dem Quellcode jederzeit nachvollziehen.
+#
 # Das APK ist eine Testversion (App-ID ...teamathlon.test, öffentlicher
-# Testschlüssel) und wird an das GitHub-Release angehängt, z. B. für Obtainium.
-# Die Versionen für Google Play und F-Droid entstehen getrennt mit dem
-# privaten Release-Schlüssel.
+# Testschlüssel aus ci/). Die Versionen für Google Play und F-Droid entstehen
+# getrennt mit dem privaten Release-Schlüssel.
 on:
   push:
-    tags:
-      - "v*.*.*"
+    branches: [main]
+    # Änderungen, die das APK nicht betreffen, erzeugen kein neues Release.
+    paths-ignore:
+      - "**.md"
+      - "server/**"
+      - "LICENSE"
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+# Releases nacheinander erstellen, nie parallel.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   apk:
@@ -19,21 +33,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Version aus dem Tag bestimmen
+      - name: Version bestimmen
         id: version
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME hat nicht die Form vMAJOR.MINOR.PATCH"
+          BASE=$(sed -n 's/^teamathlon\.versionBase=//p' gradle.properties | tr -d '[:space:]')
+          if ! [[ "$BASE" =~ ^[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::teamathlon.versionBase in gradle.properties muss die Form MAJOR.MINOR haben"
+            exit 1
+          fi
+          PATCH=$(git rev-list --count HEAD)
+          VERSION="$BASE.$PATCH"
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Tag v$VERSION existiert bereits"
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if [[ "$VERSION" == *-* ]]; then
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          fi
+          echo "Neue Version: $VERSION"
 
       - uses: actions/setup-java@v4
         with:
@@ -61,21 +79,18 @@ jobs:
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs "$APK"
           mkdir -p dist
-          cp "$APK" "dist/teamathlon-test-${GITHUB_REF_NAME}.apk"
+          cp "$APK" "dist/teamathlon-test-v${{ steps.version.outputs.version }}.apk"
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
 
+      # Legt Tag und Release in einem Schritt an. Mit GITHUB_TOKEN erzeugte
+      # Tags starten keine weiteren Workflows, es entsteht also keine Schleife.
       - name: GitHub-Release veröffentlichen
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          FLAGS=""
-          if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then FLAGS="--prerelease"; fi
-          # Wurde das Release schon auf github.com angelegt (Tag dabei erzeugt),
-          # werden die Dateien nur angehängt. Sonst entsteht es hier neu.
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" dist/* \
-              --title "Teamathlon $GITHUB_REF_NAME (Testversion)" \
-              --generate-notes $FLAGS
-          fi
+          gh release create "v$VERSION" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "Teamathlon $VERSION (Testversion)" \
+            --generate-notes \
+            --latest

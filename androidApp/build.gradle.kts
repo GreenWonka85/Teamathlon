@@ -4,11 +4,13 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
-// Version: wird beim Release aus dem Git-Tag übernommen (z.B. v1.2.3 -> 1.2.3).
-// Lokal und in der normalen CI gilt der Standardwert unten.
-val appVersionName: String = providers.gradleProperty("teamathlon.version").orNull ?: "0.1.0"
+// Version: Die CI setzt sie bei jedem Release automatisch (z. B. 0.1.27, siehe
+// .github/workflows/release.yml). Lokal gilt MAJOR.MINOR aus gradle.properties
+// mit PATCH 0.
+val appVersionName: String = providers.gradleProperty("teamathlon.version").orNull
+    ?: "${providers.gradleProperty("teamathlon.versionBase").get()}.0"
 
-// versionCode aus der Version ableiten: 1.2.3 -> 10203. Jede neue Version
+// versionCode aus der Version ableiten: 1.2.3 -> 1020003. Jede neue Version
 // ergibt eine größere Zahl, daran erkennen Android und Obtainium Updates.
 val appVersionCode: Int = run {
     val teile = appVersionName.substringBefore('-').split('.')
@@ -16,8 +18,8 @@ val appVersionCode: Int = run {
         "Version muss die Form MAJOR.MINOR.PATCH haben, z.B. 1.2.3 (war: $appVersionName)"
     }
     val (major, minor, patch) = teile.map { it.toInt() }
-    require(minor < 100 && patch < 100) { "MINOR und PATCH müssen kleiner als 100 sein" }
-    major * 10000 + minor * 100 + patch
+    require(minor < 100 && patch < 10000) { "MINOR muss kleiner als 100, PATCH kleiner als 10000 sein" }
+    major * 1_000_000 + minor * 10_000 + patch
 }
 
 // Testversion für Sideload/Obtainium: eigene App-ID mit Endung .test, damit sie
