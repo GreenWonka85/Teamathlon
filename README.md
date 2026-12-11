@@ -35,6 +35,27 @@ Auf der Kommandozeile:
 
 Tests des Datenbankschemas: siehe [server/README.md](server/README.md#tests-des-datenbankschemas).
 
+## Installation ohne Google Play
+
+Jede Version erscheint als signiertes APK unter
+[Releases](https://github.com/GreenWonka85/Teamathlon/releases).
+Mit [Obtainium](https://obtainium.imranr.dev) bleibt die App automatisch aktuell:
+In Obtainium "App hinzufügen" wählen und als Quelle
+`https://github.com/GreenWonka85/Teamathlon` eintragen.
+
+## Neue Version veröffentlichen
+
+Ein Tag der Form `vMAJOR.MINOR.PATCH` (z. B. `v0.2.0`) startet den Workflow
+`.github/workflows/release.yml`. Er übernimmt die Version aus dem Tag,
+baut das APK, signiert es und hängt es an ein neues GitHub-Release.
+Tags mit Zusatz wie `v0.2.0-beta.1` werden als Vorabversion markiert.
+
+Benötigte GitHub-Secrets (Settings > Secrets and variables > Actions):
+`TEAMATHLON_KEYSTORE_BASE64`, `TEAMATHLON_KEYSTORE_PASSWORD`,
+`TEAMATHLON_KEY_ALIAS`, `TEAMATHLON_KEY_PASSWORD`.
+Der Signaturschlüssel darf sich nie ändern, sonst lassen sich installierte
+Apps nicht mehr aktualisieren.
+
 ## Lizenz
 
 Apache License 2.0, siehe [LICENSE](LICENSE).

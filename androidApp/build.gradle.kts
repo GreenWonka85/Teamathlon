@@ -4,6 +4,26 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+// Version: wird beim Release aus dem Git-Tag übernommen (z.B. v1.2.3 -> 1.2.3).
+// Lokal und in der normalen CI gilt der Standardwert unten.
+val appVersionName: String = providers.gradleProperty("teamathlon.version").orNull ?: "0.1.0"
+
+// versionCode aus der Version ableiten: 1.2.3 -> 10203. Jede neue Version
+// ergibt eine größere Zahl, daran erkennen Android und Obtainium Updates.
+val appVersionCode: Int = run {
+    val teile = appVersionName.substringBefore('-').split('.')
+    require(teile.size == 3 && teile.all { it.toIntOrNull() != null }) {
+        "Version muss die Form MAJOR.MINOR.PATCH haben, z.B. 1.2.3 (war: $appVersionName)"
+    }
+    val (major, minor, patch) = teile.map { it.toInt() }
+    require(minor < 100 && patch < 100) { "MINOR und PATCH müssen kleiner als 100 sein" }
+    major * 10000 + minor * 100 + patch
+}
+
+// Signierung für Releases: Die Daten kommen aus Umgebungsvariablen, die die
+// CI aus GitHub-Secrets befüllt. Schlüssel und Passwörter liegen nie im Repo.
+val releaseKeystore: String? = providers.environmentVariable("TEAMATHLON_KEYSTORE").orNull
+
 android {
     namespace = "io.github.greenwonka85.teamathlon.android"
     compileSdk = 36
@@ -14,12 +34,25 @@ android {
         // Health Connect setzt Android 9 (API 28) voraus.
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = providers.environmentVariable("TEAMATHLON_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("TEAMATHLON_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("TEAMATHLON_KEY_PASSWORD").get()
+            }
+        }
     }
 
     buildTypes {
         release {
+            // Ohne Schlüssel entsteht ein unsigniertes APK (nur zur Build-Prüfung).
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
