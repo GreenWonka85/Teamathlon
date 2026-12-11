@@ -20,8 +20,13 @@ val appVersionCode: Int = run {
     major * 10000 + minor * 100 + patch
 }
 
-// Signierung für Releases: Die Daten kommen aus Umgebungsvariablen, die die
-// CI aus GitHub-Secrets befüllt. Schlüssel und Passwörter liegen nie im Repo.
+// Testversion für Sideload/Obtainium: eigene App-ID mit Endung .test, damit sie
+// neben der späteren echten App läuft und nie als deren Update gilt.
+val testBuild: Boolean = providers.gradleProperty("teamathlon.testBuild").orNull == "true"
+
+// Signierung: Pfad und Passwörter kommen aus Umgebungsvariablen. Die CI nutzt
+// dafür den öffentlichen Testschlüssel aus ci/. Der echte Release-Schlüssel
+// liegt nie im Repo.
 val releaseKeystore: String? = providers.environmentVariable("TEAMATHLON_KEYSTORE").orNull
 
 android {
@@ -53,6 +58,10 @@ android {
         release {
             // Ohne Schlüssel entsteht ein unsigniertes APK (nur zur Build-Prüfung).
             signingConfig = signingConfigs.findByName("release")
+            if (testBuild) {
+                applicationIdSuffix = ".test"
+                versionNameSuffix = "-test"
+            }
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

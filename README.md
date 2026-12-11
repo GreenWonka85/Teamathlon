@@ -35,26 +35,29 @@ Auf der Kommandozeile:
 
 Tests des Datenbankschemas: siehe [server/README.md](server/README.md#tests-des-datenbankschemas).
 
-## Installation ohne Google Play
+## Testversion mit Obtainium
 
-Jede Version erscheint als signiertes APK unter
+Jede Version erscheint als Testversion unter
 [Releases](https://github.com/GreenWonka85/Teamathlon/releases).
-Mit [Obtainium](https://obtainium.imranr.dev) bleibt die App automatisch aktuell:
+Mit [Obtainium](https://obtainium.imranr.dev) bleibt sie automatisch aktuell:
 In Obtainium "App hinzufügen" wählen und als Quelle
 `https://github.com/GreenWonka85/Teamathlon` eintragen.
+
+Testversionen haben die App-ID `io.github.greenwonka85.teamathlon.test` und
+sind mit einem öffentlichen Testschlüssel signiert (siehe `ci/README.md`).
+Sie laufen neben der späteren Version aus Google Play oder F-Droid.
 
 ## Neue Version veröffentlichen
 
 Ein Tag der Form `vMAJOR.MINOR.PATCH` (z. B. `v0.2.0`) startet den Workflow
 `.github/workflows/release.yml`. Er übernimmt die Version aus dem Tag,
-baut das APK, signiert es und hängt es an ein neues GitHub-Release.
-Tags mit Zusatz wie `v0.2.0-beta.1` werden als Vorabversion markiert.
+baut das APK, signiert es mit dem Testschlüssel und hängt es an ein neues
+GitHub-Release. Tags mit Zusatz wie `v0.2.0-beta.1` werden als Vorabversion
+markiert. GitHub-Secrets sind dafür nicht nötig.
 
-Benötigte GitHub-Secrets (Settings > Secrets and variables > Actions):
-`TEAMATHLON_KEYSTORE_BASE64`, `TEAMATHLON_KEYSTORE_PASSWORD`,
-`TEAMATHLON_KEY_ALIAS`, `TEAMATHLON_KEY_PASSWORD`.
-Der Signaturschlüssel darf sich nie ändern, sonst lassen sich installierte
-Apps nicht mehr aktualisieren.
+Die Versionen für Google Play und F-Droid werden mit dem privaten
+Release-Schlüssel signiert, der nie ins Repository gehört. Er darf sich nie
+ändern, sonst lassen sich installierte Apps nicht mehr aktualisieren.
 
 ## Lizenz
 
